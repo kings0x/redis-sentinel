@@ -1,0 +1,78 @@
+services:
+  redis-master:
+    image: redis:7-alpine
+    command: redis-server --port 6379
+    ports: [6379:6379]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 5
+
+  redis-replica-1:
+    image: redis:7-alpine
+    command: redis-server --port 6379 --replicaof redis-master 6379
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  redis-replica-2:
+    image: redis:7-alpine
+    command: redis-server --port 6379 --replicaof redis-master 6379
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  sentinel-1:
+    build:
+      context: .
+      dockerfile: sentinel.Dockerfile
+    ports: [26379:26379]
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    restart: on-failure
+
+  sentinel-2:
+    build:
+      context: .
+      dockerfile: sentinel.Dockerfile
+    ports: [26380:26379]
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    restart: on-failure
+
+  sentinel-3:
+    build:
+      context: .
+      dockerfile: sentinel.Dockerfile
+    ports: [26381:26379]
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    restart: on-failure
+
+  app:
+    profiles: [demo]
+    build: .
+    command: /app/main-app
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  process-a:
+    profiles: [demo]
+    build: .
+    command: /app/process-a
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  process-b:
+    profiles: [demo]
+    build: .
+    command: /app/process-b
+    depends_on:
+      redis-master:
+        condition: service_healthy
